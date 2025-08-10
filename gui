@@ -1,0 +1,171 @@
+--================================================================--
+--        Mini-Dex v5.2 (Final - Scrolling Permanently Fixed)       --
+--      Uses an event-driven method to guarantee scrolling        --
+--        works perfectly after navigating into any folder.       --
+--================================================================--
+
+
+local CoreGui = game:GetService("CoreGui") or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+if CoreGui:FindFirstChild("MiniDexGUI") then CoreGui.MiniDexGUI:Destroy() end
+
+-- --- GUI CREATION (Identical to previous version) ---
+local MiniDexGUI = Instance.new("ScreenGui")
+MiniDexGUI.Name = "MiniDexGUI"
+MiniDexGUI.ResetOnSpawn = false
+MiniDexGUI.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+MiniDexGUI.Parent = CoreGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 350, 0, 450)
+MainFrame.Position = UDim2.new(0.5, -175, 0.5, -225)
+MainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+MainFrame.BorderColor3 = Color3.fromRGB(80, 80, 80)
+MainFrame.BorderSizePixel = 2
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = MiniDexGUI
+
+local TitleBar = Instance.new("Frame")
+TitleBar.Name = "TitleBar"
+TitleBar.Size = UDim2.new(1, 0, 0, 25)
+TitleBar.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+TitleBar.Parent = MainFrame
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Name = "TitleLabel"
+TitleLabel.Size = UDim2.new(1, -50, 1, 0)
+TitleLabel.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+TitleLabel.Text = "Mini-Dex v5.2 (Fixed)"
+TitleLabel.Font = Enum.Font.SourceSansBold
+TitleLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.TextSize = 14
+TitleLabel.Position = UDim2.new(0, 5, 0, 0)
+TitleLabel.Parent = TitleBar
+
+local CloseButton = Instance.new("TextButton")
+CloseButton.Name = "CloseButton"
+CloseButton.Size = UDim2.new(0, 25, 1, 0)
+CloseButton.Position = UDim2.new(1, -25, 0, 0)
+CloseButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+CloseButton.Text = "X"
+CloseButton.Font = Enum.Font.SourceSansBold
+CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseButton.TextSize = 16
+CloseButton.Parent = TitleBar
+CloseButton.MouseButton1Click:Connect(function() MiniDexGUI:Destroy() end)
+
+local CurrentPathLabel = Instance.new("TextLabel")
+CurrentPathLabel.Name = "CurrentPathLabel"
+CurrentPathLabel.Size = UDim2.new(1, -10, 0, 20)
+CurrentPathLabel.Position = UDim2.new(0, 5, 0, 30)
+CurrentPathLabel.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+CurrentPathLabel.Font = Enum.Font.Code
+CurrentPathLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+CurrentPathLabel.TextXAlignment = Enum.TextXAlignment.Left
+CurrentPathLabel.TextSize = 12
+CurrentPathLabel.Parent = MainFrame
+
+local ExplorerFrame = Instance.new("ScrollingFrame")
+ExplorerFrame.Name = "ExplorerFrame"
+ExplorerFrame.Size = UDim2.new(1, -10, 1, -95)
+ExplorerFrame.Position = UDim2.new(0, 5, 0, 55)
+ExplorerFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+ExplorerFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+ExplorerFrame.ScrollBarThickness = 6
+ExplorerFrame.Parent = MainFrame
+
+local ActionsFrame = Instance.new("Frame")
+ActionsFrame.Name = "ActionsFrame"
+ActionsFrame.Size = UDim2.new(1, -10, 0, 30)
+ActionsFrame.Position = UDim2.new(0, 5, 1, -35)
+ActionsFrame.BackgroundTransparency = 1
+ActionsFrame.Parent = MainFrame
+
+local RipButton = Instance.new("TextButton")
+RipButton.Name = "RipButton"
+RipButton.Size = UDim2.new(1, 0, 1, 0)
+RipButton.BackgroundColor3 = Color3.fromRGB(80, 120, 200)
+RipButton.Text = "Rip Scripts from Selected Object"
+RipButton.Font = Enum.Font.SourceSansBold
+RipButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+RipButton.TextSize = 14
+RipButton.Parent = ActionsFrame
+
+local ICONS = { Folder = "rbxassetid://1619273523", Script = "rbxassetid://1619273280", LocalScript = "rbxassetid://1619272930", ModuleScript = "rbxassetid://1619273105", Default = "rbxassetid://1619268959" }
+
+-- --- CORE LOGIC (WITH PERMANENT SCROLLING FIX) ---
+
+local decompilerFunc = decompile
+local currentSelection = {obj = nil, frame = nil}
+local populateExplorer -- Forward declare
+
+local function createListItem(obj)
+    local itemFrame = Instance.new("TextButton")
+    itemFrame.Name = obj.Name; itemFrame.Size = UDim2.new(1, 0, 0, 22); itemFrame.BackgroundColor3 = Color3.fromRGB(45, 45, 45); itemFrame.AutoButtonColor = false; itemFrame.Text = ""; itemFrame.LayoutOrder = obj.Name:lower(); itemFrame.Parent = ExplorerFrame
+    local icon = Instance.new("ImageLabel")
+    icon.Size = UDim2.new(0, 16, 0, 16); icon.Position = UDim2.new(0, 5, 0.5, -8); icon.BackgroundTransparency = 1; icon.Image = ICONS[obj.ClassName] or ICONS.Default; icon.Parent = itemFrame
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(1, -30, 1, 0); nameLabel.Position = UDim2.new(0, 25, 0, 0); nameLabel.Text = obj.Name; nameLabel.Font = Enum.Font.SourceSans; nameLabel.TextColor3 = Color3.fromRGB(210, 210, 210); nameLabel.TextXAlignment = Enum.TextXAlignment.Left; nameLabel.TextSize = 14; nameLabel.BackgroundTransparency = 1; nameLabel.Parent = itemFrame
+    itemFrame.MouseButton1Click:Connect(function()
+        if currentSelection.frame then currentSelection.frame.BackgroundColor3 = Color3.fromRGB(45, 45, 45) end
+        itemFrame.BackgroundColor3 = Color3.fromRGB(80, 120, 200)
+        currentSelection = {obj = obj, frame = itemFrame}
+    end)
+    itemFrame.MouseButton1Click:Connect(function() if #obj:GetChildren() > 0 then populateExplorer(obj) end end)
+end
+
+populateExplorer = function(target)
+    for _, child in pairs(ExplorerFrame:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
+    local layout = Instance.new("UIListLayout");
+    layout.Padding = UDim.new(0, 1);
+    layout.SortOrder = Enum.SortOrder.LayoutOrder;
+    layout.Parent = ExplorerFrame
+    
+    -- << THE PERMANENT SCROLLING FIX >>
+    -- We connect to the "AbsoluteContentSize" property of the layout.
+    -- This event fires automatically whenever the layout finishes calculating its new size.
+    -- This is guaranteed to work and is not a timing guess.
+    layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        ExplorerFrame.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y)
+    end)
+    
+    CurrentPathLabel.Text = target:GetFullName()
+    currentSelection = {obj = target, frame = nil}
+    if target ~= game then
+        local backButton = Instance.new("TextButton"); backButton.Name = ".."; backButton.Size = UDim2.new(1, 0, 0, 22); backButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60); backButton.Text = ".. [Back]"; backButton.Font = Enum.Font.SourceSansBold; backButton.TextColor3 = Color3.fromRGB(200, 200, 150); backButton.LayoutOrder = "!!!"; backButton.Parent = ExplorerFrame
+        backButton.MouseButton1Click:Connect(function() populateExplorer(target.Parent) end)
+    end
+    local children = target:GetChildren(); table.sort(children, function(a, b) return a.Name:lower() < b.Name:lower() end)
+    for _, child in pairs(children) do createListItem(child) end
+end
+
+RipButton.MouseButton1Click:Connect(function()
+    if not currentSelection.obj then warn("No object selected.") return end
+    if not decompilerFunc then warn("The 'decompile' function is not available in this executor!"); return end
+    local targetInstance = currentSelection.obj; warn("Ripping target: " .. targetInstance:GetFullName())
+    local allSourceCode = {}; local scriptsFound = 0
+    local function processScript(scriptObject)
+        if scriptObject:IsA("LuaSourceContainer") then
+            local scriptPath = scriptObject:GetFullName(); local scriptClass = scriptObject.ClassName; warn(" > Processing: " .. scriptPath)
+            local success, source = pcall(decompilerFunc, scriptObject)
+            if success and type(source) == "string" then
+                local formattedBlock = string.format("script name: %s\nscript type: %s\nscript starts from under this line\n---------------------------------\n%s\n--------------------------------------\nend of script.", scriptPath, scriptClass, source)
+                table.insert(allSourceCode, formattedBlock); scriptsFound = scriptsFound + 1
+            else
+                warn("   └─ Failed to decompile " .. scriptPath .. ". Error: " .. tostring(source))
+            end
+        end
+    end
+    processScript(targetInstance); for _, child in ipairs(targetInstance:GetDescendants()) do processScript(child) end
+    if scriptsFound > 0 then
+        local combinedSource = table.concat(allSourceCode, "\n\n\n"); setclipboard(combinedSource)
+        warn("Success! Copied the source of " .. scriptsFound .. " script(s) to your clipboard.")
+    else
+        warn("Found the target instance, but it contained no scripts or all decompilations failed.")
+    end
+end)
+
+-- Initial population of the tree
+populateExplorer(game)
